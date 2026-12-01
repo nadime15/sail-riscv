@@ -719,14 +719,49 @@ private function triggers_use_textra(cfgs : list(trigger_config)) -> bool =
     cfg :: rest => trigger_config_uses_textra(cfg) | triggers_use_textra(rest)
   }
 
-// Checks for trigger layout validity are done in C++ for efficiency.
-// These checks ensure:
-// . `tselects` should not have duplicate indices or out-of-range indices.
-// . there cannot be multiple trigger objects of the same type at an index.
-// . every index needs to be covered by at least one trigger.
-val validate_triggers_layout = pure {cpp: "validate_triggers_layout"} : (/* num_triggers */ range(0, num_triggers)) -> bool
-// Ignore on other targets.
-function validate_triggers_layout(_) = true
+private function tselects_mask(idxs : list(config_trigger_index), mask : bits(max_num_triggers)) -> option(bits(max_num_triggers)) =
+  match idxs {
+    [||]      => Some(mask),
+    i :: rest =>
+      if i >= num_triggers then {
+        print_endline("A `tselects` list in Sdtrig.triggers has index " ^ dec_str(i) ^ ", but `num_triggers` is " ^ dec_str(num_triggers) ^ ".");
+        None()
+      } else if mask[i] == bitone then {
+        print_endline("A `tselects` list in Sdtrig.triggers has index " ^ dec_str(i) ^ " more than once.");
+        None()
+      } else tselects_mask(rest, [mask with i = bitone]),
+  }
+
+// true if a later cfg of the same type shares an index with mask
+private function overlaps_same_type(tt : Trig_Type, mask : bits(max_num_triggers), cfgs : list(trigger_config)) -> bool =
+  match cfgs {
+    [||]      => false,
+    c :: rest => {
+      let other : bits(max_num_triggers) = indices_to_bits(tselects_of_config(c));
+      (trigger_type_of_config(c) == tt & (other & mask) != zeros()) | overlaps_same_type(tt, mask, rest)
+    },
+  }
+
+private function check_triggers_layout(cfgs : list(trigger_config), covered : bits(max_num_triggers)) -> bool =
+  match cfgs {
+    // Make sure that every index from 0 to num_triggers - 1 appears in at least one trigger
+    [||] =>
+      if covered == zero_extend(ones(num_triggers)) then true else {
+        print_endline("Sdtrig.triggers does not cover every index below `num_triggers`.");
+        false
+      },
+    cfg :: rest =>
+      match tselects_mask(tselects_of_config(cfg), zeros()) {
+        None()     => false,
+        Some(mask) => {
+          let tt = trigger_type_of_config(cfg);
+          if overlaps_same_type(tt, mask, rest) then {
+            print_endline("Sdtrig.triggers has two " ^ trig_type_name(tt) ^ " triggers at the same index.");
+            false
+          } else check_triggers_layout(rest, covered | mask)
+        },
+      },
+  }
 
 private function check_misc_extension_dependencies() -> bool = {
   var valid : bool = true;
@@ -1110,6 +1145,8 @@ private function check_misc_extension_dependencies() -> bool = {
     } else if num_triggers > max_num_triggers then {
       valid = false;
       print_endline("This model does not support more than " ^ dec_str(max_num_triggers) ^ " for Sdtrig.");
+    } else {
+      valid = check_triggers_layout(configured_triggers, zeros()) & valid;
     };
 
     if (config extensions.Sdtrig.hcontext.supported : bool) & not(config extensions.H.supported : bool) then {
@@ -1161,8 +1198,6 @@ private function check_misc_extension_dependencies() -> bool = {
         print_endline("`extensions.Sdtrig.mcontrol6.max_chain_length` is set to " ^ dec_str(max_chain_length) ^ " which exceeds the number of triggers (" ^ dec_str(num_triggers) ^ ".");
       };
     };
-
-    valid = valid & validate_triggers_layout(num_triggers);
   };
 
   valid

@@ -144,6 +144,14 @@ function trigger_type_of_config(cfg : trigger_config) -> Trig_Type =
     etrigger(_)  => TT_etrigger,
   }
 
+function tselects_of_config(cfg : trigger_config) -> list(config_trigger_index) =
+  match cfg {
+    mcontrol6(c) => c.tselects,
+    icount(c)    => c.tselects,
+    itrigger(c)  => c.tselects,
+    etrigger(c)  => c.tselects,
+  }
+
 function trigger_config_uses_textra(cfg : trigger_config) -> bool =
   match cfg {
     mcontrol6(c) => is_some(c.textra_cfg),
