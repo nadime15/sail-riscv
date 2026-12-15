@@ -12,6 +12,11 @@ private function check_privs() -> bool = {
     print_endline("User mode (U) should be enabled if supervisor mode (S) is enabled.");
     return false;
   };
+  if not(config extensions.Zicsr.supported : bool)
+  then {
+    print_endline("The Zicsr extension is disabled: the privileged architecture requires Zicsr.");
+    return false;
+  };
   true
 }
 
@@ -339,10 +344,6 @@ private function check_vext_config() -> bool = {
       valid = false;
       print_endline("Zve*d is enabled but D is disabled: supporting Zve*d requires D.");
     };
-  };
-  if hartSupports(Ext_Zve32x) & not(config extensions.Zicsr.supported : bool) then {
-    valid = false;
-    print_endline("Zve32x is enabled but Zicsr is disabled: supporting Zve32x requires Zicsr.");
   };
   if hartSupports(Ext_Zve32x) & not(hartSupports(Ext_Zvl32b)) then {
     valid = false;
@@ -837,10 +838,6 @@ private function check_misc_extension_dependencies() -> bool = {
     valid = false;
     print_endline("The Zacas extension is enabled but Zaamo and A are disabled: supporting Zacas requires Zaamo or A.");
   };
-  if (config extensions.Zfinx.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
-    valid = false;
-    print_endline("The Zfinx extensions is enabled but Zicsr is disabled: supporting Zfinx requires Zicsr.");
-  };
   if (config extensions.Zdinx.supported : bool) & not(config extensions.Zfinx.supported : bool) then {
     valid = false;
     print_endline("The Zdinx extensions is enabled but Zfinx is disabled: supporting Zdinx requires Zfinx.");
@@ -853,14 +850,10 @@ private function check_misc_extension_dependencies() -> bool = {
     valid = false;
     print_endline("The Zhinxmin extensions is enabled but Zfinx is disabled: supporting Zhinxmin requires Zfinx.");
   };
-  if (config extensions.Zicfilp.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
-    valid = false;
-    print_endline("The Zicfilp extension is enabled but Zicsr is disabled: supporting Zicfilp requires Zicsr.");
-  };
   // See https://github.com/riscv/sail-riscv/issues/1508
-  if (config extensions.Zicfiss.supported : bool) & not((config extensions.Zicsr.supported : bool) & (config extensions.Zimop.supported : bool) & ((config extensions.Zaamo.supported : bool) | (config extensions.A.supported : bool))) then {
+  if (config extensions.Zicfiss.supported : bool) & not((config extensions.Zimop.supported : bool) & ((config extensions.Zaamo.supported : bool) | (config extensions.A.supported : bool))) then {
     valid = false;
-    print_endline("The Zicfiss extension is enabled but one or more of Zicsr, Zimop and (Zaamo or A) are disabled: supporting Zicfiss requires Zicsr, Zimop and (Zaamo or A).");
+    print_endline("The Zicfiss extension is enabled but Zimop and/or (Zaamo or A) are disabled: supporting Zicfiss requires Zimop and (Zaamo or A).");
   };
   if (config extensions.Zvfbfmin.supported : bool) & not(hartSupports(Ext_Zve32f)) then {
     valid = false;
@@ -931,10 +924,6 @@ private function check_misc_extension_dependencies() -> bool = {
       valid = false;
       print_endline("The Sstvecd extension is enabled but `stvec` does not support the `direct` mode (see `base.stvec.direct.supported`).");
     };
-  };
-  if (config extensions.Ssqosid.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
-    valid = false;
-    print_endline("The Ssqosid extension is enabled but Zicsr is disabled: supporting Ssqosid requires Zicsr.");
   };
   if (config extensions.Sscounterenw.supported : bool) then {
     if not(config extensions.S.supported : bool) then {
@@ -1114,20 +1103,12 @@ private function check_misc_extension_dependencies() -> bool = {
     print_endline("The Ssdbltrp extension is enabled but S is disabled: supporting Ssdbltrp requires S.");
   };
   if (config extensions.Sscsrind.supported : bool) then {
-    if not(config extensions.Zicsr.supported : bool) then {
-      valid = false;
-      print_endline("The Sscsrind extension is enabled but Zicsr is disabled: supporting Sscsrind requires Zicsr.");
-    };
     if not(config extensions.S.supported : bool) then {
       valid = false;
       print_endline("The Sscsrind extension is enabled but S is disabled: supporting Sscsrind requires S.");
     }
   };
   if (config extensions.Smcsrind.supported : bool) then {
-    if not(config extensions.Zicsr.supported : bool) then {
-      valid = false;
-      print_endline("The Smcsrind extension is enabled but Zicsr is disabled: supporting Smcsrind requires Zicsr.");
-    };
     let miselectlen_nat : nat = miselectlen;
     if miselectlen_nat > xlen then {
       valid = false;
