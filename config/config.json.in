@@ -386,6 +386,12 @@
           "Some": "AccessFault"
         }
       },
+      // If true, a misaligned access to an address that is in no memory region
+      // raises a misaligned exception instead of an access fault. This has no effect
+      // on accesses that already trap because of `exceptions` above.
+      // TODO: Should this also cover regions that do not permit the access (e.g. a
+      // store to a read-only region), or should that be a per region attribute?
+      "priority_over_access_fault": false,
       // If multiple memory operations are needed (e.g. when an access
       // straddles a page boundary), this controls whether they are
       // done in increasing or decreasing address order. This is
