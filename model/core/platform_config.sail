@@ -107,6 +107,8 @@ struct GlobalMisalignedExceptions = {
 
 // The handling of misaligned accesses before address translation.
 let plat_misaligned_access : GlobalMisalignedExceptions = config memory.misaligned.exceptions
+// Whether misaligned exceptions have priority over access faults when no PMA region matches.
+let plat_misaligned_priority_over_access_fault : bool = config memory.misaligned.priority_over_access_fault
 
 // Legal configurations for a CSR bit
 enum CSRBitConfig = {

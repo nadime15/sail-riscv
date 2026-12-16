@@ -82,8 +82,15 @@ private function pmaCheck forall 'n, 0 < 'n <= max_mem_access .
 )  -> result(Phys_Mem_Access_Info, ExceptionType) = {
 
   let attributes : PMA = match matching_pma_region(pma_regions, paddr, width) {
+    // No PMA region matches, so this is an access fault unless the access is also
+    // misaligned and misaligned exceptions are configured to have priority.
+    // TODO/NOTE: A misaligned access that was split at a page boundary can look
+    // aligned here, so it still gets an access fault, see
+    // https://github.com/riscv/sail-riscv/issues/2168.
     None() =>
-      return Err(accessFaultFromAccessType(access)),
+      if plat_misaligned_priority_over_access_fault & not(is_aligned_addr(paddr, width))
+      then return Err(alignmentFaultFromAccessType(access))
+      else return Err(accessFaultFromAccessType(access)),
     Some(struct { attributes, _ }) =>
       override_PMA(attributes, pbmt),
   };
